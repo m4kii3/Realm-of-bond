@@ -1,0 +1,675 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Realm of Bond: House Sorting</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Prompt', 'sans-serif'],
+                        serif: ['Cinzel', 'serif'],
+                    },
+                    colors: {
+                        realm: {
+                            dark: '#2c0a0a',
+                            red: '#7f1d1d',
+                            lightred: '#b91c1c',
+                            gold: '#fbbf24',
+                            lightgold: '#fde68a',
+                            darkgold: '#b45309'
+                        }
+                    },
+                    animation: {
+                        'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                        'float': 'float 3s ease-in-out infinite',
+                        'reveal': 'reveal 1.5s ease-out forwards',
+                    },
+                    keyframes: {
+                        float: {
+                            '0%, 100%': { transform: 'translateY(0)' },
+                            '50%': { transform: 'translateY(-10px)' },
+                        },
+                        reveal: {
+                            '0%': { opacity: '0', transform: 'scale(0.8) translateY(20px)' },
+                            '100%': { opacity: '1', transform: 'scale(1) translateY(0)' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background: radial-gradient(circle at center, #450a0a 0%, #170303 100%);
+            color: #fde68a;
+            overflow-x: hidden;
+        }
+        
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #2c0a0a; }
+        ::-webkit-scrollbar-thumb { background: #b45309; border-radius: 4px; }
+        
+        /* Glassmorphism Panel */
+        .glass-panel {
+            background: rgba(69, 10, 10, 0.6);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(251, 191, 36, 0.3);
+            box-shadow: 0 4px 30px rgba(0, 0, 0, 0.5);
+        }
+
+        /* Choice Button Hover Effect */
+        .choice-btn {
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+        .choice-btn::before {
+            content: '';
+            position: absolute;
+            top: 0; left: -100%; width: 100%; height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(251, 191, 36, 0.2), transparent);
+            transition: all 0.5s ease;
+        }
+        .choice-btn:hover::before {
+            left: 100%;
+        }
+        .choice-btn:hover {
+            transform: translateX(5px);
+            border-color: #fbbf24;
+            box-shadow: 0 0 15px rgba(251, 191, 36, 0.3);
+        }
+
+        #canvas-container {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none;
+            z-index: 50;
+        }
+
+        /* House Specific Glows */
+        .glow-dragon { text-shadow: 0 0 20px #ef4444; }
+        .glow-phoenix { text-shadow: 0 0 20px #f97316; }
+        .glow-serpens { text-shadow: 0 0 20px #22c55e; }
+        .glow-siren { text-shadow: 0 0 20px #3b82f6; }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-center p-4">
+
+    <!-- Canvas for Sparkle Effects -->
+    <canvas id="canvas-container"></canvas>
+
+    <!-- MAIN CONTAINER -->
+    <div id="app" class="w-full max-w-3xl w-full mx-auto relative z-10">
+        
+        <!-- ==================== HOME SCREEN ==================== -->
+        <div id="home-screen" class="glass-panel rounded-2xl p-8 text-center transition-opacity duration-500">
+            <h1 class="font-serif text-5xl md:text-6xl text-transparent bg-clip-text bg-gradient-to-r from-realm-gold via-yellow-200 to-realm-gold mb-4 animate-pulse-slow font-bold">
+                Realm of Bond
+            </h1>
+            <h2 class="text-2xl text-realm-lightgold mb-6 tracking-wider">อาณาจักรแห่งสายสัมพันธ์</h2>
+            <p class="text-gray-300 mb-8 leading-relaxed max-w-xl mx-auto">
+                ยินดีต้อนรับผู้เดินทาง... ถึงเวลาแล้วที่คุณจะได้ค้นหาที่พำนักและสายใยที่แท้จริงของคุณ 
+                ตอบคำถามจากเบื้องลึกของจิตใจ เพื่อค้นหาว่าคุณคู่ควรกับ House ใดในอาณาจักรแห่งนี้
+            </p>
+            
+            <button onclick="startQuiz()" class="px-8 py-4 bg-gradient-to-r from-realm-darkgold to-realm-gold text-realm-dark font-bold rounded-full text-xl hover:scale-105 hover:shadow-[0_0_20px_rgba(251,191,36,0.6)] transition-all duration-300 mb-8">
+                เริ่มการคัดสรร
+            </button>
+
+            <!-- History Section -->
+            <div id="history-section" class="hidden mt-8 border-t border-realm-gold/30 pt-6">
+                <h3 class="text-xl text-realm-gold mb-4 font-serif">บันทึกแห่งสายสัมพันธ์ของคุณ</h3>
+                <div class="bg-black/40 rounded-lg p-4 max-h-48 overflow-y-auto">
+                    <table class="w-full text-left text-sm">
+                        <thead>
+                            <tr class="border-b border-realm-gold/30 text-realm-lightgold">
+                                <th class="pb-2">ครั้งที่</th>
+                                <th class="pb-2">เวลา</th>
+                                <th class="pb-2">บ้านที่ได้</th>
+                            </tr>
+                        </thead>
+                        <tbody id="history-body">
+                            <!-- JS will populate this -->
+                        </tbody>
+                    </table>
+                </div>
+                <div id="first-house-banner" class="mt-4 p-3 bg-realm-gold/10 border border-realm-gold/50 rounded text-realm-lightgold">
+                    <!-- JS will populate this -->
+                </div>
+            </div>
+        </div>
+
+        <!-- ==================== QUIZ SCREEN ==================== -->
+        <div id="quiz-screen" class="hidden glass-panel rounded-2xl p-6 md:p-10 transition-opacity duration-500">
+            <!-- Progress Bar -->
+            <div class="w-full bg-realm-dark rounded-full h-2.5 mb-6 border border-realm-gold/20">
+                <div id="progress-bar" class="bg-gradient-to-r from-realm-darkgold to-realm-gold h-2.5 rounded-full transition-all duration-300" style="width: 0%"></div>
+            </div>
+            
+            <div class="flex justify-between items-center mb-6 text-realm-gold">
+                <span class="text-sm font-serif">การทดสอบ</span>
+                <span id="question-counter" class="text-lg font-bold font-serif">1 / 15</span>
+            </div>
+
+            <h3 id="question-text" class="text-xl md:text-2xl text-white mb-8 min-h-[4rem] leading-relaxed">
+                <!-- Question text here -->
+            </h3>
+
+            <div id="choices-container" class="space-y-4 flex flex-col">
+                <!-- Choices generated by JS -->
+            </div>
+        </div>
+
+        <!-- ==================== RESULT SCREEN ==================== -->
+        <div id="result-screen" class="hidden glass-panel rounded-2xl p-8 text-center text-white relative overflow-hidden">
+            <div id="result-content" class="opacity-0">
+                <p class="text-realm-lightgold text-lg mb-2 font-serif tracking-widest">สายสัมพันธ์ของคุณเชื่อมโยงกับ...</p>
+                
+                <div id="house-icon" class="text-8xl md:text-9xl mb-4 animate-float">
+                    <!-- Emoji/Icon -->
+                </div>
+                
+                <h1 id="house-name" class="font-serif text-5xl md:text-7xl font-bold mb-4 uppercase tracking-wider text-transparent bg-clip-text bg-gradient-to-r from-yellow-200 via-realm-gold to-yellow-500">
+                    <!-- House Name -->
+                </h1>
+                
+                <h2 id="house-title" class="text-xl md:text-2xl text-realm-gold mb-6">
+                    <!-- House Title -->
+                </h2>
+                
+                <p id="house-desc" class="text-gray-300 mb-10 max-w-lg mx-auto leading-relaxed text-lg bg-black/30 p-6 rounded-xl border border-realm-gold/20">
+                    <!-- House Description -->
+                </p>
+
+                <div class="flex flex-col sm:flex-row justify-center gap-4">
+                    <button onclick="resetApp()" class="px-6 py-3 border border-realm-gold text-realm-gold rounded-full hover:bg-realm-gold hover:text-realm-dark transition-all duration-300">
+                        กลับสู่หน้าหลัก
+                    </button>
+                    <button onclick="startQuiz()" class="px-6 py-3 bg-realm-gold text-realm-dark font-bold rounded-full hover:bg-yellow-300 hover:shadow-[0_0_15px_rgba(251,191,36,0.5)] transition-all duration-300">
+                        รับการคัดสรรอีกครั้ง
+                    </button>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- AUDIO (Optional subtle interaction sounds could be added here, omitted for single-file constraints without external links) -->
+
+    <script>
+        // --- DATA ---
+        const houses = {
+            dragon: {
+                id: 'dragon',
+                name: 'Dragon House',
+                title: 'มังกรผู้พิทักษ์แห่งพันธะ',
+                desc: 'คุณคือสัญลักษณ์แห่งพลัง ความกล้าหาญ และการปกป้อง คุณพร้อมที่จะยืนหยัดเพื่อพวกพ้องและเผชิญหน้ากับอุปสรรคโดยไม่เกรงกลัว สายใยของคุณแข็งแกร่งดั่งเกล็ดมังกร',
+                icon: '🐉',
+                color: '#ef4444' // Red
+            },
+            phoenix: {
+                id: 'phoenix',
+                name: 'Phoenix House',
+                title: 'ฟีนิกส์แห่งการกำเนิดใหม่',
+                desc: 'คุณคือตัวแทนของการเติบโตและการลุกขึ้นสู้ ไม่ว่าจะล้มกี่ครั้งคุณก็พร้อมจะเริ่มต้นใหม่ คุณให้ความสำคัญกับการไม่ทิ้งใครไว้ข้างหลัง และพร้อมผลักดันทุกคนให้บินสูงไปด้วยกัน',
+                icon: '🦅',
+                color: '#f97316' // Orange/Gold
+            },
+            serpens: {
+                id: 'serpens',
+                name: 'Serpens House',
+                title: 'อสรพิษแห่งปัญญา',
+                desc: 'คุณคือผู้ที่มีสติและวิจารณญาณที่เฉียบคม การตัดสินใจของคุณมักตั้งอยู่บนเหตุผลเพื่อผลประโยชน์ของส่วนรวม คุณคือมันสมองที่คอยนำพากลุ่มให้รอดพ้นจากสถานการณ์ที่ยากลำบาก',
+                icon: '🐍',
+                color: '#22c55e' // Green
+            },
+            siren: {
+                id: 'siren',
+                name: 'Siren House',
+                title: 'บทเพลงแห่งสายใย',
+                desc: 'คุณมีพลังในการสื่อสารและการเข้าถึงจิตใจผู้คน คุณคือผู้รับฟังที่ยอดเยี่ยมและสามารถเชื่อมโยงความรู้สึกของทุกคนเข้าด้วยกัน หัวใจที่เข้าใจของคุณคือสิ่งที่ยึดเหนี่ยวทุกคนไว้',
+                icon: '🧜‍♀️',
+                color: '#3b82f6' // Blue
+            }
+        };
+
+        const rawQuestions = [
+            {
+                q: "เมื่อเพื่อนในกลุ่มเกิดความขัดแย้งกันอย่างรุนแรง คุณจะ...",
+                options: [
+                    { h: 'dragon', text: "เข้าไปแทรกกลางและหยุดการทะเลาะทันที เพื่อปกป้องไม่ให้ใครเจ็บปวด" },
+                    { h: 'phoenix', text: "รอให้พวกเขาเย็นลง แล้วค่อยๆ กระตุ้นให้พวกเขาปรับความเข้าใจกันใหม่" },
+                    { h: 'serpens', text: "วิเคราะห์สาเหตุของปัญหาอย่างมีเหตุผล และเสนอทางออกที่เป็นธรรมที่สุด" },
+                    { h: 'siren', text: "รับฟังความรู้สึกของทั้งสองฝ่ายอย่างตั้งใจ และช่วยให้พวกเขาเข้าใจกัน" }
+                ]
+            },
+            {
+                q: "ในการทำภารกิจสุดหินของค่าย สิ่งที่คุณให้ความสำคัญที่สุดคือ...",
+                options: [
+                    { h: 'dragon', text: "ความกล้าหาญที่จะทำในสิ่งที่ยาก และเป็นด่านหน้าให้กับทีม" },
+                    { h: 'phoenix', text: "ความสามัคคี และการตกลงกันว่าจะไม่มีใครถูกทิ้งไว้ข้างหลัง" },
+                    { h: 'serpens', text: "การวางแผนที่รัดกุม และประเมินความเสี่ยงล่วงหน้า" },
+                    { h: 'siren', text: "การพูดคุยสื่อสารกันตลอดเวลา เพื่อให้ทีมเป็นน้ำหนึ่งใจเดียวกัน" }
+                ]
+            },
+            {
+                q: "ถ้าคุณได้รับเลือกเป็นผู้นำกลุ่ม สไตล์การนำของคุณจะเป็นแบบไหน?",
+                options: [
+                    { h: 'dragon', text: "นำด้วยการกระทำ ทำให้ดูเป็นตัวอย่าง และพร้อมรับแรงกระแทกแทนลูกทีม" },
+                    { h: 'phoenix', text: "นำด้วยแรงบันดาลใจ ดึงศักยภาพของทุกคนออกมา และเติบโตไปด้วยกัน" },
+                    { h: 'serpens', text: "นำด้วยปัญญา มอบหมายงานตามความถนัด และมองการณ์ไกล" },
+                    { h: 'siren', text: "นำด้วยความเข้าใจ ถามความเห็นทุกคน และสร้างบรรยากาศที่อบอุ่น" }
+                ]
+            },
+            {
+                q: "เมื่อคุณทำพลาดและทำให้กลุ่มเสียคะแนน คุณจะ...",
+                options: [
+                    { h: 'dragon', text: "ยืดอกรับผิดชอบอย่างกล้าหาญ และทำทุกวิถีทางเพื่อเอาคะแนนคืนมา" },
+                    { h: 'phoenix', text: "เรียนรู้จากความผิดพลาดนั้น และสัญญาว่าจะทำให้ดีกว่าเดิมในครั้งหน้า" },
+                    { h: 'serpens', text: "รีบทบทวนว่าพลาดตรงไหน และหาแผนสำรองเพื่อแก้ไขสถานการณ์ทันที" },
+                    { h: 'siren', text: "ขอโทษเพื่อนๆ อย่างจริงใจ และพูดคุยเพื่อระบายความรู้สึกกดดัน" }
+                ]
+            },
+            {
+                q: "คำขวัญประจำใจของคุณน่าจะเป็นข้อใดมากที่สุด?",
+                options: [
+                    { h: 'dragon', text: "\"พละกำลังและเกียรติยศ เพื่อผู้ที่อยู่เบื้องหลัง\"" },
+                    { h: 'phoenix', text: "\"จากเถ้าถ่าน เราจะลุกโชนขึ้นพร้อมกันอีกครั้ง\"" },
+                    { h: 'serpens', text: "\"ปัญญาที่เฉียบคม คืออาวุธที่ทรงพลังที่สุด\"" },
+                    { h: 'siren', text: "\"เสียงเล็กๆ เมื่อรวมกัน จะกลายเป็นบทเพลงที่ยิ่งใหญ่\"" }
+                ]
+            },
+            {
+                q: "เวลาที่ค่ายมีกิจกรรมรอบกองไฟ คุณมักจะ...",
+                options: [
+                    { h: 'dragon', text: "เป็นคนคอยดูแลฟืนไฟ และความปลอดภัยรอบๆ ให้ทุกคน" },
+                    { h: 'phoenix', text: "เป็นคนที่คอยชวนคนที่นั่งเงียบๆ ให้เข้ามาร่วมสนุกด้วยกัน" },
+                    { h: 'serpens', text: "นั่งสังเกตผู้คน และสนุกกับการวิเคราะห์พฤติกรรมของเพื่อนๆ" },
+                    { h: 'siren', text: "เป็นคนนำร้องเพลง เล่าเรื่อง หรือสร้างเสียงหัวเราะให้กับวงสนทนา" }
+                ]
+            },
+            {
+                q: "ความหมายของ 'สายสัมพันธ์' สำหรับคุณคืออะไร?",
+                options: [
+                    { h: 'dragon', text: "พันธสัญญาที่จะปกป้องดูแลกันและกันในยามคับขัน" },
+                    { h: 'phoenix', text: "การสนับสนุนให้กันและกันก้าวข้ามขีดจำกัดของตัวเอง" },
+                    { h: 'serpens', text: "ความไว้วางใจที่เกิดจากการมีเป้าหมายและเหตุผลร่วมกัน" },
+                    { h: 'siren', text: "ความถี่ของหัวใจที่จูนเข้าหากันโดยไม่ต้องใช้คำพูดมากมาย" }
+                ]
+            },
+            {
+                q: "อุปสรรคที่น่ากลัวที่สุดในการทำงานเป็นกลุ่มคือ...",
+                options: [
+                    { h: 'dragon', text: "ความขี้ขลาดและการไม่กล้าเผชิญหน้ากับปัญหา" },
+                    { h: 'phoenix', text: "การยอมแพ้และทอดทิ้งสมาชิกที่ตามไม่ทัน" },
+                    { h: 'serpens', text: "ความโง่เขลาและการทำอะไรโดยไม่คิดให้ดีก่อน" },
+                    { h: 'siren', text: "การปิดใจและไม่ยอมรับฟังความคิดเห็นของผู้อื่น" }
+                ]
+            },
+            {
+                q: "ถ้าเพื่อนสนิทของคุณกำลังจะตัดสินใจทำบางอย่างที่คุณคิดว่าผิด คุณจะ...",
+                options: [
+                    { h: 'dragon', text: "ขวางเอาไว้เลย ถึงจะต้องทะเลาะกันก็ยอม เพื่อไม่ให้เพื่อนพลาด" },
+                    { h: 'phoenix', text: "ปล่อยให้เขาเรียนรู้ แต่จะคอยอยู่ข้างๆ ตอนที่เขาล้มและช่วยพยุงขึ้นมา" },
+                    { h: 'serpens', text: "อธิบายถึงผลเสียที่จะตามมาเป็นข้อๆ เพื่อให้เขาเปลี่ยนใจด้วยเหตุผล" },
+                    { h: 'siren', text: "ถามถึงความรู้สึกและเหตุผลที่แท้จริงของเขา เพื่อหาวิธีแก้ไขร่วมกัน" }
+                ]
+            },
+            {
+                q: "ของวิเศษใดที่คุณอยากได้พกติดตัวมากที่สุดในการเดินทาง?",
+                options: [
+                    { h: 'dragon', text: "โล่ที่ไม่มีวันแตกหัก" },
+                    { h: 'phoenix', text: "น้ำยาชุบชีวิตและรักษาบาดแผล" },
+                    { h: 'serpens', text: "แผนที่วิเศษที่บอกเส้นทางและจุดอ่อนของศัตรู" },
+                    { h: 'siren', text: "เครื่องรางที่ทำให้ทุกคนพูดความจริงออกมาจากใจ" }
+                ]
+            },
+            {
+                q: "จุดแข็งที่สุดของคุณคืออะไร?",
+                options: [
+                    { h: 'dragon', text: "ความมุ่งมั่นและความกล้าหาญที่ไม่ถอย" },
+                    { h: 'phoenix', text: "ความยืดหยุ่นและการฟื้นตัวจากความล้มเหลวอย่างรวดเร็ว" },
+                    { h: 'serpens', text: "สติปัญญาและความสามารถในการแก้ปัญหาเฉพาะหน้า" },
+                    { h: 'siren', text: "ความเห็นอกเห็นใจและทักษะการโน้มน้าวผู้คน" }
+                ]
+            },
+            {
+                q: "เมื่ออยู่ในสถานการณ์ที่กดดันมากๆ สิ่งแรกที่คุณจะทำคือ...",
+                options: [
+                    { h: 'dragon', text: "สูดหายใจลึกๆ แล้วพุ่งชนกับมันให้จบๆ ไป" },
+                    { h: 'phoenix', text: "มองหาเพื่อนร่วมทีมเพื่อส่งสายตาให้กำลังใจกัน" },
+                    { h: 'serpens', text: "ถอยออกมาหนึ่งก้าวเพื่อมองภาพรวมของสถานการณ์" },
+                    { h: 'siren', text: "พูดกระตุ้นให้ทุกคนใจเย็นและโฟกัสกับเป้าหมาย" }
+                ]
+            },
+            {
+                q: "ทักษะใดที่คุณคิดว่าจำเป็นที่สุดในการเอาชีวิตรอดในป่า?",
+                options: [
+                    { h: 'dragon', text: "พละกำลังและทักษะการต่อสู้เพื่อป้องกันตัว" },
+                    { h: 'phoenix', text: "ความอดทนและการปรับตัวเข้ากับสภาพแวดล้อม" },
+                    { h: 'serpens', text: "ความรู้เรื่องทิศทางและสมุนไพร" },
+                    { h: 'siren', text: "การอ่านภาษาสัตว์และการสังเกตธรรมชาติรอบตัว" }
+                ]
+            },
+            {
+                q: "บทบาทของคุณในกลุ่มเพื่อนมักจะเป็นแบบไหน?",
+                options: [
+                    { h: 'dragon', text: "คนที่คอยออกหน้าเคลียร์ปัญหาให้เพื่อนเสมอ" },
+                    { h: 'phoenix', text: "คนที่คอยซัพพอร์ตและให้กำลังใจเวลาเพื่อนท้อ" },
+                    { h: 'serpens', text: "คนที่คอยเตือนสติและให้คำแนะนำที่เป็นประโยชน์" },
+                    { h: 'siren', text: "คนที่คอยเชื่อมสัมพันธ์และนัดรวมตัวทุกคน" }
+                ]
+            },
+            {
+                q: "หากเปรียบ 'ค่าย' เป็นหนังสือหนึ่งเล่ม คุณอยากให้ตอนจบเป็นอย่างไร?",
+                options: [
+                    { h: 'dragon', text: "จบด้วยชัยชนะอันยิ่งใหญ่และการก้าวผ่านความกลัว" },
+                    { h: 'phoenix', text: "จบด้วยการเปลี่ยนแปลงของทุกคนไปในทางที่ดีขึ้น" },
+                    { h: 'serpens', text: "จบด้วยบทสรุปที่ให้ข้อคิดอันล้ำค่าสำหรับการใช้ชีวิต" },
+                    { h: 'siren', text: "จบด้วยภาพความทรงจำที่สวยงามและมิตรภาพที่ไม่มีวันลืม" }
+                ]
+            }
+        ];
+
+        // --- STATE ---
+        let currentQuestionIndex = 0;
+        let scores = { dragon: 0, phoenix: 0, serpens: 0, siren: 0 };
+        let questions = [];
+
+        // --- DOM ELEMENTS ---
+        const screens = {
+            home: document.getElementById('home-screen'),
+            quiz: document.getElementById('quiz-screen'),
+            result: document.getElementById('result-screen')
+        };
+
+        // --- LOGIC ---
+
+        function init() {
+            loadHistory();
+        }
+
+        // Shuffle array helper
+        function shuffle(array) {
+            let currentIndex = array.length, randomIndex;
+            while (currentIndex != 0) {
+                randomIndex = Math.floor(Math.random() * currentIndex);
+                currentIndex--;
+                [array[currentIndex], array[randomIndex]] = [array[randomIndex], array[currentIndex]];
+            }
+            return array;
+        }
+
+        function startQuiz() {
+            // Reset state
+            currentQuestionIndex = 0;
+            scores = { dragon: 0, phoenix: 0, serpens: 0, siren: 0 };
+            
+            // Prepare questions (deep copy and shuffle options)
+            questions = rawQuestions.map(q => {
+                return {
+                    q: q.q,
+                    options: shuffle([...q.options])
+                };
+            });
+
+            switchScreen('quiz');
+            renderQuestion();
+        }
+
+        function renderQuestion() {
+            const q = questions[currentQuestionIndex];
+            document.getElementById('question-counter').innerText = `${currentQuestionIndex + 1} / ${questions.length}`;
+            document.getElementById('question-text').innerText = q.q;
+            
+            // Progress
+            const progress = ((currentQuestionIndex) / questions.length) * 100;
+            document.getElementById('progress-bar').style.width = `${progress}%`;
+
+            const choicesContainer = document.getElementById('choices-container');
+            choicesContainer.innerHTML = '';
+
+            q.options.forEach((opt, index) => {
+                const btn = document.createElement('button');
+                btn.className = 'choice-btn w-full text-left p-4 rounded-xl border border-realm-gold/40 bg-realm-dark/50 text-white hover:text-realm-gold focus:outline-none';
+                btn.innerHTML = `<span class="font-serif text-realm-gold mr-2">${String.fromCharCode(65 + index)}.</span> ${opt.text}`;
+                btn.onclick = () => handleAnswer(opt.h);
+                choicesContainer.appendChild(btn);
+            });
+        }
+
+        function handleAnswer(houseId) {
+            scores[houseId]++;
+            
+            currentQuestionIndex++;
+            if (currentQuestionIndex < questions.length) {
+                renderQuestion();
+            } else {
+                calculateResult();
+            }
+        }
+
+        function calculateResult() {
+            document.getElementById('progress-bar').style.width = `100%`;
+            
+            // Find max score
+            let maxScore = 0;
+            let resultHouseId = 'dragon'; // default
+
+            for (const [house, score] of Object.entries(scores)) {
+                if (score > maxScore) {
+                    maxScore = score;
+                    resultHouseId = house;
+                }
+            }
+
+            // Save to history
+            saveHistory(resultHouseId);
+
+            showResult(resultHouseId);
+        }
+
+        function showResult(houseId) {
+            switchScreen('result');
+            const house = houses[houseId];
+
+            const content = document.getElementById('result-content');
+            content.classList.remove('animate-reveal');
+            
+            // Set content
+            document.getElementById('house-icon').innerText = house.icon;
+            document.getElementById('house-name').innerText = house.name;
+            document.getElementById('house-title').innerText = house.title;
+            document.getElementById('house-desc').innerText = house.desc;
+
+            // Apply specific glow based on house color
+            document.getElementById('house-name').className = `font-serif text-5xl md:text-7xl font-bold mb-4 uppercase tracking-wider text-transparent bg-clip-text bg-gradient-to-r from-yellow-200 via-realm-gold to-yellow-500 glow-${houseId}`;
+
+            // Trigger Animation & Particles
+            setTimeout(() => {
+                content.classList.add('animate-reveal');
+                startSparkles(house.color);
+            }, 100);
+        }
+
+        function resetApp() {
+            stopSparkles();
+            loadHistory();
+            switchScreen('home');
+        }
+
+        function switchScreen(screenName) {
+            Object.values(screens).forEach(s => {
+                s.classList.add('hidden');
+                s.classList.remove('opacity-100');
+            });
+            
+            const activeScreen = screens[screenName];
+            activeScreen.classList.remove('hidden');
+            // Small timeout to allow display:block to apply before opacity transition
+            setTimeout(() => {
+                activeScreen.classList.add('opacity-100');
+            }, 50);
+        }
+
+        // --- LOCAL STORAGE HISTORY ---
+        function saveHistory(houseId) {
+            let history = JSON.parse(localStorage.getItem('realmOfBondHistory')) || [];
+            const newEntry = {
+                house: houseId,
+                date: new Date().toLocaleString('th-TH')
+            };
+            history.unshift(newEntry); // Add to beginning
+            localStorage.setItem('realmOfBondHistory', JSON.stringify(history));
+        }
+
+        function loadHistory() {
+            const history = JSON.parse(localStorage.getItem('realmOfBondHistory')) || [];
+            const historySection = document.getElementById('history-section');
+            const tbody = document.getElementById('history-body');
+            const banner = document.getElementById('first-house-banner');
+
+            if (history.length > 0) {
+                historySection.classList.remove('hidden');
+                tbody.innerHTML = '';
+                
+                // Populate table
+                history.forEach((entry, idx) => {
+                    const tr = document.createElement('tr');
+                    tr.className = "border-b border-realm-gold/10";
+                    
+                    // Total minus index gives chronological attempt number
+                    const attemptNum = history.length - idx; 
+                    const houseData = houses[entry.house];
+
+                    tr.innerHTML = `
+                        <td class="py-2 text-gray-400">#${attemptNum}</td>
+                        <td class="py-2 text-gray-400 text-xs">${entry.date}</td>
+                        <td class="py-2 font-bold" style="color: ${houseData.color}">${houseData.icon} ${houseData.name}</td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+
+                // Highlight first ever attempt (last item in the array since we unshift)
+                const firstAttempt = history[history.length - 1];
+                const firstHouse = houses[firstAttempt.house];
+                banner.innerHTML = `
+                    <p class="text-sm">ตราบาปแห่งโชคชะตาครั้งแรกของคุณคือ:</p>
+                    <p class="font-bold text-lg" style="color: ${firstHouse.color}">
+                        ${firstHouse.icon} ${firstHouse.name} (${firstHouse.title})
+                    </p>
+                `;
+            } else {
+                historySection.classList.add('hidden');
+            }
+        }
+
+        // --- CANVAS PARTICLES (SPARKLES) ---
+        const canvas = document.getElementById('canvas-container');
+        const ctx = canvas.getContext('2d');
+        let particles = [];
+        let animationId;
+        let isAnimating = false;
+
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        class Particle {
+            constructor(color) {
+                this.x = canvas.width / 2;
+                this.y = canvas.height / 2;
+                // Random angle and speed
+                const angle = Math.random() * Math.PI * 2;
+                const speed = Math.random() * 8 + 2;
+                this.vx = Math.cos(angle) * speed;
+                this.vy = Math.sin(angle) * speed;
+                this.size = Math.random() * 4 + 1;
+                this.life = 1;
+                this.decay = Math.random() * 0.02 + 0.01;
+                this.color = color || '#fbbf24'; // Gold default
+            }
+            update() {
+                this.x += this.vx;
+                this.y += this.vy;
+                this.vy += 0.1; // gravity
+                this.life -= this.decay;
+            }
+            draw() {
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fillStyle = `rgba(${this.hexToRgb(this.color)}, ${this.life})`;
+                ctx.fill();
+            }
+            hexToRgb(hex) {
+                let result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+                return result ? 
+                    `${parseInt(result[1], 16)}, ${parseInt(result[2], 16)}, ${parseInt(result[3], 16)}` : '251, 191, 36';
+            }
+        }
+
+        function startSparkles(themeColor) {
+            resizeCanvas();
+            particles = [];
+            isAnimating = true;
+            
+            // Create initial burst
+            for(let i=0; i<150; i++) {
+                particles.push(new Particle(themeColor));
+                particles.push(new Particle('#fbbf24')); // Add gold mixed in
+            }
+            
+            animateParticles();
+        }
+
+        function stopSparkles() {
+            isAnimating = false;
+            cancelAnimationFrame(animationId);
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+        }
+
+        function animateParticles() {
+            if(!isAnimating) return;
+            
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            // Add continuous ambient sparkles
+            if (Math.random() > 0.5) {
+                const p = new Particle('#fde68a');
+                p.x = Math.random() * canvas.width;
+                p.y = 0; // Fall from top
+                p.vy = Math.random() * 2 + 1;
+                p.vx = (Math.random() - 0.5) * 2;
+                p.decay = 0.005;
+                particles.push(p);
+            }
+
+            for (let i = 0; i < particles.length; i++) {
+                particles[i].update();
+                particles[i].draw();
+                
+                if (particles[i].life <= 0) {
+                    particles.splice(i, 1);
+                    i--;
+                }
+            }
+            
+            animationId = requestAnimationFrame(animateParticles);
+        }
+
+        // Initialize on load
+        window.onload = init;
+
+    </script>
+</body>
+</html>
+
